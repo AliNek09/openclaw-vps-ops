@@ -5,7 +5,7 @@ Agent skill for operating and troubleshooting an [OpenClaw](https://github.com/o
 ## Quick Install
 
 ```bash
-npx skills add YOUR_GITHUB_USER/openclaw-vps-ops
+npx skills add AliNek09/openclaw-vps-ops
 ```
 
 This installs the skill for all detected AI agents (Claude Code, Cursor, Copilot, etc.).
@@ -13,13 +13,13 @@ This installs the skill for all detected AI agents (Claude Code, Cursor, Copilot
 ### Install for a specific agent
 
 ```bash
-npx skills add YOUR_GITHUB_USER/openclaw-vps-ops --agent claude
+npx skills add AliNek09/openclaw-vps-ops --agent claude
 ```
 
 ### Global install
 
 ```bash
-npx skills add YOUR_GITHUB_USER/openclaw-vps-ops -g
+npx skills add AliNek09/openclaw-vps-ops -g
 ```
 
 ## Setup

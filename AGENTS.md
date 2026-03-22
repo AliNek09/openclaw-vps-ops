@@ -9,7 +9,7 @@ This repository contains agent skills installable via `npx skills add`.
 ## Installation
 
 ```bash
-npx skills add owner/openclaw-vps-ops
+npx skills add AliNek09/openclaw-vps-ops
 ```
 
 ## Script Conventions
