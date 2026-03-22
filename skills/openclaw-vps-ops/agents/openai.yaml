@@ -1,0 +1,4 @@
+interface:
+  display_name: "OpenClaw VPS Ops"
+  short_description: "Secure SSH operations for your OpenClaw VPS"
+  default_prompt: "Use $openclaw-vps-ops to inspect and operate my OpenClaw VPS safely over SSH."
