@@ -67,6 +67,16 @@ bash "${SKILL_DIR}/scripts/oc_vps.sh" nonexistent-cmd >/dev/null 2>&1 && fail "u
 # OPENCLAW_SSH_HOST env var is used
 grep -q 'OPENCLAW_SSH_HOST' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script reads OPENCLAW_SSH_HOST env var" || fail "script missing OPENCLAW_SSH_HOST"
 
+# .env must be parsed safely (not sourced as shell code)
+if rg -n 'source[[:space:]]+\\.env|source[[:space:]]+"\\$\\{HOME\\}/\\.openclaw/\\.env"' "${SKILL_DIR}/scripts/oc_vps.sh" >/dev/null 2>&1; then
+  fail "script sources .env directly (unsafe)"
+else
+  pass "script does not source .env directly"
+fi
+
+# models-status agent input should be validated
+grep -q 'validate_agent_id' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "agent id validation present" || fail "agent id validation missing"
+
 # --- 4. Security / no-secrets tests ---
 echo
 echo "-- Security --"

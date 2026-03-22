@@ -1,11 +1,44 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Load .env if present (project-local or home directory)
+load_env_file() {
+  local env_file="$1"
+  local line key value
+
+  [[ -f "${env_file}" ]] || return 0
+
+  # Parse dotenv-style KEY=VALUE lines as data (never source/execute file contents).
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    # Trim leading/trailing whitespace.
+    line="${line#"${line%%[![:space:]]*}"}"
+    line="${line%"${line##*[![:space:]]}"}"
+    [[ -z "${line}" || "${line:0:1}" == "#" ]] && continue
+    [[ "${line}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || continue
+
+    key="${line%%=*}"
+    value="${line#*=}"
+
+    # Read only variables used by this script.
+    case "${key}" in
+      OPENCLAW_SSH_HOST|OPENCLAW_TAILSCALE_DNS)
+        # Strip matching single/double wrapper quotes, if present.
+        if [[ "${value}" =~ ^\".*\"$ ]]; then
+          value="${value:1:${#value}-2}"
+        elif [[ "${value}" =~ ^\'.*\'$ ]]; then
+          value="${value:1:${#value}-2}"
+        fi
+        printf -v "${key}" "%s" "${value}"
+        export "${key}"
+        ;;
+    esac
+  done < "${env_file}"
+}
+
+# Load .env if present (project-local or home directory).
 if [[ -f .env ]]; then
-  set -a; source .env; set +a
+  load_env_file .env
 elif [[ -f "${HOME}/.openclaw/.env" ]]; then
-  set -a; source "${HOME}/.openclaw/.env"; set +a
+  load_env_file "${HOME}/.openclaw/.env"
 fi
 
 HOST_ALIAS="${OPENCLAW_SSH_HOST:-openclaw-vps}"
@@ -14,6 +47,26 @@ SSH_OPTS=(
   -o ServerAliveInterval=30
   -o ServerAliveCountMax=3
 )
+
+validate_host_alias() {
+  local host="$1"
+  if [[ ! "${host}" =~ ^[A-Za-z0-9._@:-]+$ ]]; then
+    echo "Invalid OPENCLAW_SSH_HOST: ${host}" >&2
+    echo "Allowed characters: letters, digits, dot, underscore, dash, colon, @." >&2
+    exit 2
+  fi
+}
+
+validate_agent_id() {
+  local agent="$1"
+  if [[ ! "${agent}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+    echo "Invalid agent id: ${agent}" >&2
+    echo "Allowed characters: letters, digits, dot, underscore, dash." >&2
+    exit 2
+  fi
+}
+
+validate_host_alias "${HOST_ALIAS}"
 
 usage() {
   cat <<'EOF'
@@ -63,7 +116,10 @@ tailscale status --self || true
 
 cmd_models_status() {
   local agent="${1:-atlas}"
-  remote_bash "~/.local/bin/openclaw models status --agent ${agent} --json | jq . || ~/.local/bin/openclaw models status --agent ${agent} --plain"
+  local q_agent
+  validate_agent_id "${agent}"
+  q_agent="$(printf '%q' "${agent}")"
+  remote_bash "~/.local/bin/openclaw models status --agent ${q_agent} --json | jq . || ~/.local/bin/openclaw models status --agent ${q_agent} --plain"
 }
 
 cmd_gateway_status() {
