@@ -7,6 +7,7 @@ This skill is meant to be your **safe operational wrapper** around common OpenCl
 - verify model auth per-agent
 - inspect Tailscale Serve status
 - restart gateway in a controlled way
+- run and verify encrypted backups
 
 It reduces copy/paste mistakes during production operations and gives your AI agent a predictable command surface.
 
@@ -69,7 +70,13 @@ Host openclaw-vps
 
 ```bash
 OPENCLAW_SSH_HOST=openclaw-vps
+OPENCLAW_SSH_PORT=5614
 OPENCLAW_TAILSCALE_DNS=https://your-machine.your-tailnet.ts.net/
+OPENCLAW_SHOW_SECRETS=0
+OPENCLAW_ALLOW_UNSAFE_REMOTE=0
+# Optional absolute paths; dotenv is parsed as data, not sourced.
+# OPENCLAW_BACKUP_LOCAL_DIR=/home/YOUR_LOCAL_USER/Backups/openclaw-vps
+# OPENCLAW_BACKUP_AGE_IDENTITY=/home/YOUR_LOCAL_USER/.age/openclaw-vps.key
 ```
 
 3. Verify SSH connectivity
@@ -89,13 +96,23 @@ bash skills/openclaw-vps-ops/scripts/oc_vps.sh status
 | Command | Purpose | Typical use |
 |---|---|---|
 | `status` | Full snapshot (host, gateway, models, tailscale) | First check during incidents |
+| `health` | System, service, gateway, and dashboard health | Fast recurring check |
 | `models-status [agent]` | Provider/auth status for one agent (default `atlas`) | Verify OAuth/API auth per agent |
 | `gateway-status` | Gateway runtime/config state | Confirm daemon health |
-| `gateway-restart` | Restart gateway and show status | Apply config changes safely |
-| `dashboard-url` | Print tokenized dashboard URL | Quick access to current dashboard link |
+| `gateway-restart` | Snapshot config, restart gateway, wait for status | Apply config changes safely |
+| `dashboard-url` | Print dashboard URL with redaction by default | Quick access to current dashboard link |
 | `serve-status` | Show Tailscale Serve mapping | Debug external access path |
-| `run <cmd>` | Execute custom remote command | Controlled one-off diagnostics |
-| `shell` | Open interactive SSH session | Manual deep debugging |
+| `security-audit` | Run OpenClaw security audit | After config or exposure changes |
+| `backup-status` | Show backup config, artifacts, and logs | Backup triage |
+| `backup-run` | Trigger encrypted remote backup | Manual pre-change snapshot |
+| `backup-list` | List encrypted remote backups | Select backup artifact |
+| `backup-pull-command` | Print restricted rsync pull command | Offsite retrieval |
+| `backup-verify-local <file>` | Decrypt and list local backup contents | Verify artifact without extracting |
+| `backup-restore-dry-run <file>` | Dry-run restore by listing archive entries | Recovery practice |
+| `config-snapshot` | Copy `openclaw.json` to timestamped backup | Before config edits |
+| `diag <name>` | Allowlisted diagnostics | Safer than arbitrary shell |
+| `run <cmd>` | Execute custom remote command only with unsafe opt-in | Last resort |
+| `shell` | Open interactive SSH session only with unsafe opt-in | Manual deep debugging |
 
 ## Security Model
 
@@ -104,9 +121,12 @@ This skill is designed with operational safety in mind:
 - Parses `.env` as data (does not `source` and execute arbitrary shell code)
 - Reads only known env keys (`OPENCLAW_SSH_HOST`, `OPENCLAW_TAILSCALE_DNS`)
 - Validates host and agent identifiers before constructing remote commands
+- Redacts likely tokens, dashboard URLs, auth headers, and env-like secrets by default
 - Keeps gateway access loopback-first by default (`127.0.0.1:18789`)
 - Assumes external access goes through Tailscale Serve or SSH tunnel
 - Does not intentionally print/store secrets from auth stores or `.env`
+- Requires `OPENCLAW_ALLOW_UNSAFE_REMOTE=1` for arbitrary `run` and `shell`
+- Requires `OPENCLAW_SHOW_SECRETS=1` before printing raw sensitive output
 
 Operational recommendations:
 - use SSH keys only
@@ -120,6 +140,7 @@ Operational recommendations:
 ```bash
 bash skills/openclaw-vps-ops/scripts/oc_vps.sh status
 bash skills/openclaw-vps-ops/scripts/oc_vps.sh gateway-status
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh health
 ```
 
 ### 2) OAuth/model auth verification
@@ -136,11 +157,24 @@ bash skills/openclaw-vps-ops/scripts/oc_vps.sh gateway-restart
 bash skills/openclaw-vps-ops/scripts/oc_vps.sh status
 ```
 
+For arbitrary `run`, set `OPENCLAW_ALLOW_UNSAFE_REMOTE=1` only for that operator-approved session.
+
 ### 4) Dashboard access debugging
 
 ```bash
 bash skills/openclaw-vps-ops/scripts/oc_vps.sh serve-status
 bash skills/openclaw-vps-ops/scripts/oc_vps.sh dashboard-url
+```
+
+### 5) Encrypted backup verification
+
+```bash
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-status
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-run
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-list
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-pull-command
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-verify-local ~/Backups/openclaw-vps/openclaw_YYYYMMDD_HHMMSS.tar.gz.age
+bash skills/openclaw-vps-ops/scripts/oc_vps.sh backup-restore-dry-run ~/Backups/openclaw-vps/openclaw_YYYYMMDD_HHMMSS.tar.gz.age
 ```
 
 ## Troubleshooting
@@ -171,6 +205,7 @@ The eval checks:
 
 - `.env` and `.env.local` are ignored by git
 - Do not commit real tokens, callback URLs, private keys, or production host details
+- Do not commit decrypted backup contents or private age identity files
 - If a secret is leaked, rotate it first, then rewrite history if needed
 
 ## License

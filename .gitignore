@@ -1,5 +1,16 @@
 .env
 .env.local
+.env.*
+!.env.example
 *.skill
+*.log
+*.tar
+*.tar.gz
+*.tar.gz.age
+*.key
+*.pem
+id_*
+backups/
+restore-dry-run/
 node_modules/
 .DS_Store

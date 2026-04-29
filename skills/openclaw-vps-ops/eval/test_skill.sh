@@ -54,7 +54,7 @@ USAGE_OUT=$(bash "${SKILL_DIR}/scripts/oc_vps.sh" --help 2>&1 || true)
 echo "${USAGE_OUT}" | grep -q 'Usage' && pass "oc_vps.sh --help shows usage" || fail "oc_vps.sh --help missing usage text"
 
 # All subcommands listed
-for cmd in status models-status gateway-status gateway-restart dashboard-url serve-status run shell; do
+for cmd in status health models-status gateway-status gateway-restart dashboard-url serve-status security-audit backup-status backup-run backup-list backup-pull-command backup-verify-local backup-restore-dry-run config-snapshot diag run shell; do
   echo "${USAGE_OUT}" | grep -q "${cmd}" && pass "subcommand '${cmd}' in usage" || fail "subcommand '${cmd}' missing from usage"
 done
 
@@ -66,6 +66,9 @@ bash "${SKILL_DIR}/scripts/oc_vps.sh" nonexistent-cmd >/dev/null 2>&1 && fail "u
 
 # OPENCLAW_SSH_HOST env var is used
 grep -q 'OPENCLAW_SSH_HOST' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script reads OPENCLAW_SSH_HOST env var" || fail "script missing OPENCLAW_SSH_HOST"
+grep -q 'OPENCLAW_SSH_PORT' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script reads OPENCLAW_SSH_PORT env var" || fail "script missing OPENCLAW_SSH_PORT"
+grep -q 'OPENCLAW_ALLOW_UNSAFE_REMOTE' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script has unsafe remote opt-in" || fail "script missing unsafe remote opt-in"
+grep -q 'OPENCLAW_SHOW_SECRETS' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script has raw secret output opt-in" || fail "script missing raw secret output opt-in"
 
 # .env must be parsed safely (not sourced as shell code)
 if rg -n 'source[[:space:]]+\\.env|source[[:space:]]+"\\$\\{HOME\\}/\\.openclaw/\\.env"' "${SKILL_DIR}/scripts/oc_vps.sh" >/dev/null 2>&1; then
@@ -92,6 +95,16 @@ done
 
 # Guardrails mention not leaking secrets
 grep -q 'Do not print or persist secrets' "${SKILL_DIR}/SKILL.md" && pass "guardrails mention secret protection" || fail "guardrails missing secret protection"
+grep -q 'redact_stream' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script has output redaction helper" || fail "script missing output redaction"
+grep -q 'backup-restore-dry-run' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script supports backup restore dry-run" || fail "script missing backup restore dry-run"
+grep -q 'OPENCLAW_TAILSCALE_DNS' "${SKILL_DIR}/scripts/oc_vps.sh" && grep -q 'dashboard health' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "tailscale DNS is used for dashboard health" || fail "tailscale DNS is not used for dashboard health"
+grep -q 'OPENCLAW_BACKUP_AGE_IDENTITY' "${SKILL_DIR}/scripts/oc_vps.sh" && pass "script supports local age identity" || fail "script missing local age identity"
+
+if grep -q 'cmd_run()' "${SKILL_DIR}/scripts/oc_vps.sh" && grep -q 'ALLOW_UNSAFE_REMOTE' "${SKILL_DIR}/scripts/oc_vps.sh"; then
+  pass "run command is guarded by unsafe opt-in"
+else
+  fail "run command is not guarded by unsafe opt-in"
+fi
 
 # --- 5. Cross-reference tests ---
 echo

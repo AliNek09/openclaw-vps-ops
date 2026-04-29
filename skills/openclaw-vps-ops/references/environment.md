@@ -3,6 +3,7 @@
 ## Access
 
 - SSH host is configured via `OPENCLAW_SSH_HOST` environment variable.
+- SSH port override is configured via `OPENCLAW_SSH_PORT`.
 - Default alias: `openclaw-vps` (set up in `~/.ssh/config`).
 - Root access should be used only when explicitly requested.
 
@@ -32,8 +33,22 @@
 ## Canonical Ops Commands
 
 ```bash
+~/.local/bin/openclaw --version
 ~/.local/bin/openclaw gateway status --json | jq .
 ~/.local/bin/openclaw gateway restart
 ~/.local/bin/openclaw dashboard --no-open
 tailscale serve status
 ```
+
+## Safety Defaults
+
+- Output redaction is enabled unless `OPENCLAW_SHOW_SECRETS=1`.
+- Arbitrary `run` and `shell` are disabled unless `OPENCLAW_ALLOW_UNSAFE_REMOTE=1`.
+- Dashboard health checks use `OPENCLAW_TAILSCALE_DNS` when configured.
+
+## Backup
+
+- Remote encrypted artifacts: `/var/backups/openclaw/openclaw_*.tar.gz.age`
+- Remote backup script: `/usr/local/bin/openclaw-vps-backup.sh`
+- Local pull destination: `OPENCLAW_BACKUP_LOCAL_DIR`
+- Local private age identity: `OPENCLAW_BACKUP_AGE_IDENTITY`
